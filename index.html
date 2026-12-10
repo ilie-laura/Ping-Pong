@@ -624,15 +624,17 @@
         }
 
         .nav-links {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
           width: 100%;
           gap: 4px;
           border-radius: 17px;
         }
 
         .nav-links a {
-          padding: 9px 4px;
+          flex: 1 1 auto;
+          padding: 9px 8px;
           font-size: 0.76rem;
           text-align: center;
         }
@@ -759,6 +761,7 @@
       <nav class="nav-links" aria-label="Navigare principală">
         <a href="#sus">Acasă</a>
         <a href="#joculete">Joculețe</a>
+        <a href="sketchbook.html">Sketchbook</a>
         <a href="#despre">Despre</a>
         <a class="nav-play" href="#joc">Joacă </a>
       </nav>

@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffe6f0" />
+    <meta
+      name="description"
+      content="Sketchbook digital pe ani — colecție de desene și pagini cu animație de răsfoire."
+    />
+    <title>Sketchbook — Sky Arcade</title>
+    <link rel="stylesheet" href="sketchbook.css" />
+    <script src="sketchbook.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header" id="sus">
+      <a class="brand" href="index.html" aria-label="Sky Arcade, pagina de start">
+        <span class="brand-mark" aria-hidden="true"><img src="assets/logo.png" alt="" /></span>
+        <span>sky arcade</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigare principală">
+        <a href="index.html#sus">Acasă</a>
+        <a href="index.html#joculete">Joculețe</a>
+        <a class="nav-active" href="sketchbook.html" aria-current="page">Sketchbook</a>
+        <a href="index.html#despre">Despre</a>
+        <a class="nav-play" href="index.html#joc">Joacă</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="atelier-hero" aria-labelledby="atelier-title">
+        <div>
+          <p class="eyebrow">colecția mea personală</p>
+          <h1 id="atelier-title">Viața, printre <em>pagini.</em></h1>
+          <p class="hero-sub">
+            Desene, gânduri și mici descoperiri. Câte un sketchbook cu copertă nouă în fiecare
+            an — la final de an se închide ca o amintire sigilată, iar la anul începe altul.
+          </p>
+          <div class="hero-actions">
+            <button class="btn-pink" id="open-current-btn" type="button">
+              ✏️ Deschide sketchbook-ul <span id="hero-current-year">2026</span>
+            </button>
+            <button class="btn-soft" id="add-pages-hero-btn" type="button">
+              + Adaugă imagini
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-doodle" aria-hidden="true">
+          <svg viewBox="0 0 260 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Cute stack of 3 sketchbooks doodle -->
+            <g transform="translate(26, 22)">
+              <!-- Bottom book -->
+              <rect x="8" y="96" width="186" height="34" rx="10" fill="#ffd6e7" stroke="#b8235b" stroke-width="2.5" />
+              <path d="M26 96v34" stroke="#b8235b" stroke-width="2.5" />
+              <path d="M38 111h134" stroke="#e83e7c" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 6" />
+              <!-- Middle book -->
+              <rect x="18" y="58" width="178" height="34" rx="10" fill="#ff9bc2" stroke="#b8235b" stroke-width="2.5" />
+              <path d="M36 58v34" stroke="#b8235b" stroke-width="2.5" />
+              <circle cx="152" cy="75" r="7" fill="#fff5f9" stroke="#b8235b" stroke-width="2" />
+              <!-- Top book -->
+              <rect x="12" y="20" width="180" height="34" rx="10" fill="#e83e7c" stroke="#8f1845" stroke-width="2.5" />
+              <path d="M30 20v34" stroke="#8f1845" stroke-width="2.5" />
+              <rect x="52" y="31" width="76" height="12" rx="6" fill="#fff5f9" />
+              <!-- Bookmark ribbon -->
+              <path d="M164 20v44l-8-7-8 7V20" fill="#ffd166" stroke="#b8235b" stroke-width="2" stroke-linejoin="round" />
+              <!-- Sparkles & tiny heart -->
+              <path d="M196 10l4 8 8 4-8 4-4 8-4-8-8-4 8-4 4-8z" fill="#ffd166" stroke="#b8235b" stroke-width="1.6" />
+              <path d="M4 44c0-4 5-6 8-2 3-4 8-2 8 2 0 5-8 10-8 10s-8-5-8-10z" fill="#ff5c97" stroke="#8f1845" stroke-width="1.8" />
+            </g>
+          </svg>
+          <span>adunate cu drag, an de an</span>
+        </div>
+      </section>
+
+      <section class="collection-toolbar" aria-label="Filtrare și mod de afișare">
+        <div class="year-filters" id="year-filters" role="group" aria-label="Filtrează după an"></div>
+
+        <div class="toolbar-right">
+          <span class="book-count" id="book-count">5 sketchbook-uri</span>
+          <div class="view-toggle" role="group" aria-label="Mod de afișare">
+            <button
+              class="view-btn active"
+              id="view-stack-btn"
+              type="button"
+              aria-pressed="true"
+              title="Afișare ca teanc de cărți"
+            >
+              📚 Teanc
+            </button>
+            <button
+              class="view-btn"
+              id="view-grid-btn"
+              type="button"
+              aria-pressed="false"
+              title="Afișare în grilă"
+            >
+              ⊞ Grilă
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="collection-section" aria-label="Colecția de sketchbook-uri">
+        <div class="year-rule-banner">
+          <p>
+            <strong>Anul curent (<span id="rule-current-year">2026</span>):</strong> poți încărca
+            desene și poze noi oricând. Pe <strong>31 decembrie</strong>, caietul se închide
+            automat și devine un album permanent, nemodificabil.
+          </p>
+          <span class="year-rule-tag">🔒 Arhivă automată pe ani</span>
+        </div>
+
+        <div id="collection-container"></div>
+      </section>
+    </main>
+
+    <!-- Hidden file inputs for adding sketchbook pages & custom cover -->
+    <input
+      id="image-file-input"
+      type="file"
+      accept="image/*"
+      multiple
+      hidden
+    />
+    <input
+      id="cover-file-input"
+      type="file"
+      accept="image/*"
+      hidden
+    />
+
+    <!-- Sketchbook Reader & Image Manager Modal -->
+    <div
+      class="sketch-modal-backdrop"
+      id="sketch-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      hidden
+    >
+      <div class="sketch-modal">
+        <header class="modal-topbar">
+          <div>
+            <p class="modal-kicker" id="modal-kicker">2026 · DIN COLECȚIE</p>
+            <h2 class="modal-title" id="modal-title">Lucruri mărunte</h2>
+          </div>
+          <div class="modal-actions">
+            <span class="locked-pill" id="modal-locked-pill" hidden>
+              🔒 Închis la finalul anului
+            </span>
+            <button
+              class="icon-btn"
+              id="toggle-mode-btn"
+              type="button"
+              title="Gestionează imaginile"
+            >
+              ✏️ Imaginile mele
+            </button>
+            <button
+              class="icon-btn close-btn"
+              id="close-modal-btn"
+              type="button"
+              aria-label="Închide fereastra"
+            >
+              ×
+            </button>
+          </div>
+        </header>
+
+        <div class="modal-body">
+          <!-- Mode 1: Two-page Flipbook Reader -->
+          <div class="book-reader-wrap" id="reader-view">
+            <div class="book-hardcover-shell" id="book-shell">
+              <div class="book-spread" id="book-spread">
+                <!-- Left Page -->
+                <article class="book-page book-page-left" id="page-left">
+                  <div class="page-content-area" id="page-left-content"></div>
+                  <footer class="page-bottom-bar">
+                    <button
+                      class="page-arrow-btn"
+                      id="prev-page-btn"
+                      type="button"
+                      aria-label="Pagina anterioară"
+                    >
+                      ←
+                    </button>
+                    <div class="page-icons-cluster">
+                      <span class="page-mini-icon" aria-hidden="true" title="Pagină de sketchbook">
+                        ✿
+                      </span>
+                      <span class="page-num-label" id="left-page-label">Copertă</span>
+                      <span class="page-caption-pill" id="left-page-caption" hidden></span>
+                    </div>
+                  </footer>
+                </article>
+
+                <!-- Right Page -->
+                <article class="book-page book-page-right" id="page-right">
+                  <div class="page-content-area" id="page-right-content"></div>
+                  <footer class="page-bottom-bar">
+                    <div class="page-icons-cluster">
+                      <span class="page-caption-pill" id="right-page-caption" hidden></span>
+                      <span class="page-num-label" id="right-page-label">Intro</span>
+                      <button
+                        class="page-mini-icon"
+                        id="page-quick-edit-btn"
+                        type="button"
+                        title="Adaugă sau editează pagini"
+                      >
+                        ＋
+                      </button>
+                      <span
+                        class="page-mini-icon"
+                        id="page-lock-icon"
+                        title="Caiet închis"
+                        hidden
+                      >
+                        🔒
+                      </span>
+                    </div>
+                    <button
+                      class="page-arrow-btn"
+                      id="next-page-btn"
+                      type="button"
+                      aria-label="Pagina următoare"
+                    >
+                      →
+                    </button>
+                  </footer>
+                </article>
+
+                <!-- Dynamic 3D flipping leaf injected during transition -->
+                <div id="flip-layer"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 2: Image Manager (for open current year only) -->
+          <div class="manager-view" id="manager-view" hidden>
+            <section class="cover-manager-card" aria-label="Personalizare copertă">
+              <div class="cover-manager-preview" id="cover-manager-preview"></div>
+              <div class="cover-manager-info">
+                <h3>Coperta sketchbook-ului</h3>
+                <p>
+                  Poți pune o imagine aleasă de tine pe copertă sau poți păstra coperta ilustrată
+                  a acestui an.
+                </p>
+                <div class="cover-manager-controls">
+                  <input
+                    class="cover-title-input"
+                    id="cover-title-input"
+                    type="text"
+                    placeholder="Titlul sketchbook-ului..."
+                    aria-label="Titlul sketchbook-ului"
+                  />
+                  <button class="btn-soft" id="upload-cover-btn" type="button">
+                    🖼️ Alege copertă
+                  </button>
+                  <button class="btn-soft" id="reset-cover-btn" type="button" hidden>
+                    ↺ Copertă implicită
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <div class="manager-toolbar">
+              <span class="manager-count" id="manager-count">0 imagini</span>
+              <button class="btn-pink" id="manager-add-btn" type="button">
+                + Adaugă imagini
+              </button>
+            </div>
+
+            <div class="dropzone" id="dropzone" tabindex="0" role="button">
+              <strong>Trage imaginile tale aici</strong>
+              <span>sau apasă pentru a alege desene / fotografii de pe dispozitiv</span>
+            </div>
+
+            <div class="manager-grid" id="manager-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <span>© 2026 Sky Arcade</span>
+      <span><a href="mailto:cilie_ioana_laura@yahoo.com">Contact(email)</a></span>
+      <span><a href="https://www.linkedin.com/in/laura-ilie-9a1a83355" target="_blank" rel="noopener noreferrer">LinkedIn</a></span>
+      <span><a href="https://github.com/ilie-laura" target="_blank" rel="noopener noreferrer">Github</a></span>
+    </footer>
+  </body>
+</html>
