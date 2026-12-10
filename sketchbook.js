@@ -311,6 +311,7 @@
             map[row.year] = {
               pages: row.pages || [],
               customCover: row.customCover || null,
+              customBackCover: row.customBackCover || null,
               customTitle: row.customTitle || "",
             };
           }
@@ -324,8 +325,13 @@
         const map = {};
         for (const [k, v] of Object.entries(raw)) {
           map[k] = Array.isArray(v)
-            ? { pages: v, customCover: null, customTitle: "" }
-            : { pages: v.pages || [], customCover: v.customCover || null, customTitle: v.customTitle || "" };
+            ? { pages: v, customCover: null, customBackCover: null, customTitle: "" }
+            : {
+                pages: v.pages || [],
+                customCover: v.customCover || null,
+                customBackCover: v.customBackCover || null,
+                customTitle: v.customTitle || "",
+              };
         }
         return map;
       } catch {
@@ -339,6 +345,7 @@
       year,
       pages: yearData.pages || [],
       customCover: yearData.customCover || null,
+      customBackCover: yearData.customBackCover || null,
       customTitle: yearData.customTitle || "",
     };
     try {
@@ -404,6 +411,7 @@
     modalMode: "reader", // "reader" | "manager"
     spreadIndex: 0,
     isFlipping: false,
+    pendingSlotId: null,
   };
 
   // DOM References
@@ -418,7 +426,9 @@
   const collectionContainer = document.getElementById("collection-container");
 
   const fileInput = document.getElementById("image-file-input");
-  const coverFileInput = document.getElementById("cover-file-input");
+  const pageSlotFileInput = document.getElementById("page-slot-file-input");
+  const coverFrontFileInput = document.getElementById("cover-front-file-input");
+  const coverBackFileInput = document.getElementById("cover-back-file-input");
 
   const modalBackdrop = document.getElementById("sketch-modal");
   const modalKicker = document.getElementById("modal-kicker");
@@ -430,6 +440,7 @@
   const readerView = document.getElementById("reader-view");
   const managerView = document.getElementById("manager-view");
 
+  const closedCoverStage = document.getElementById("closed-cover-stage");
   const bookShell = document.getElementById("book-shell");
   const pageLeftEl = document.getElementById("page-left");
   const pageRightEl = document.getElementById("page-right");
@@ -445,11 +456,15 @@
   const pageLockIcon = document.getElementById("page-lock-icon");
   const flipLayer = document.getElementById("flip-layer");
 
-  const coverManagerPreview = document.getElementById("cover-manager-preview");
+  const coverFrontPreview = document.getElementById("cover-front-preview");
+  const coverBackPreview = document.getElementById("cover-back-preview");
   const coverTitleInput = document.getElementById("cover-title-input");
-  const uploadCoverBtn = document.getElementById("upload-cover-btn");
-  const resetCoverBtn = document.getElementById("reset-cover-btn");
+  const uploadFrontCoverBtn = document.getElementById("upload-front-cover-btn");
+  const resetFrontCoverBtn = document.getElementById("reset-front-cover-btn");
+  const uploadBackCoverBtn = document.getElementById("upload-back-cover-btn");
+  const resetBackCoverBtn = document.getElementById("reset-back-cover-btn");
   const managerCount = document.getElementById("manager-count");
+  const managerAddBlankBtn = document.getElementById("manager-add-blank-btn");
   const managerAddBtn = document.getElementById("manager-add-btn");
   const dropzone = document.getElementById("dropzone");
   const managerGrid = document.getElementById("manager-grid");
@@ -458,8 +473,32 @@
     return year < CURRENT_YEAR;
   }
 
+  function createInitialDefaultPages() {
+    return [
+      {
+        id: "init-page-1",
+        caption: "Pagina 1",
+        createdAt: formatDateRo(),
+        src: null,
+      },
+      {
+        id: "init-page-2",
+        caption: "Pagina 2",
+        createdAt: formatDateRo(),
+        src: null,
+      },
+    ];
+  }
+
   function getUserYearData(year) {
-    return state.userDataByYear[year] || { pages: [], customCover: null, customTitle: "" };
+    return (
+      state.userDataByYear[year] || {
+        pages: isYearLocked(year) ? [] : createInitialDefaultPages(),
+        customCover: null,
+        customBackCover: null,
+        customTitle: "",
+      }
+    );
   }
 
   function getEffectiveBook(year) {
@@ -470,6 +509,7 @@
       ...base,
       title: saved.customTitle ? saved.customTitle : base.title,
       customCover: saved.customCover || null,
+      customBackCover: saved.customBackCover || null,
     };
   }
 
@@ -484,11 +524,9 @@
 
   function getTotalSpreads(year) {
     const pages = getPagesForYear(year);
-    if (pages.length === 0) {
-      // Spread 0 = Title spread; Spread 1 = Empty invite page (open) or end page (closed)
-      return 2;
-    }
-    return 1 + Math.ceil(pages.length / 2);
+    const contentSpreads = Math.max(1, Math.ceil(pages.length / 2));
+    // 0: Front Cover, 1..contentSpreads: Pages (2 per spread), last: Back Cover
+    return 1 + contentSpreads + 1;
   }
 
   function formatDateRo(date = new Date()) {
@@ -523,14 +561,30 @@
     yearFiltersEl.innerHTML = pills.join("");
   }
 
-  function renderCoverMarkup(book) {
-    if (book.customCover) {
+  function renderCoverMarkup(book, side = "front") {
+    const isBack = side === "back";
+    const imgSrc = isBack ? book.customBackCover : book.customCover;
+
+    if (imgSrc) {
       return `
       <div class="book-cover-wrap">
         <div class="book-cover has-custom-cover" style="--book-bg: ${book.bg}; --book-shadow: ${book.shadow};">
-          <img class="cover-custom-img" src="${book.customCover}" alt="Coperta ${escapeHtml(book.title)}" />
+          <img class="cover-custom-img" src="${imgSrc}" alt="${isBack ? "Copertă spate" : "Copertă față"} ${escapeHtml(book.title)}" />
           <span class="cover-spine-tint" aria-hidden="true"></span>
-          <span class="cover-custom-overlay">${escapeHtml(book.title)} · ${book.year}</span>
+          <span class="cover-custom-overlay">${isBack ? "Copertă spate" : escapeHtml(book.title)} · ${book.year}</span>
+        </div>
+      </div>`;
+    }
+
+    if (isBack) {
+      return `
+      <div class="book-cover-wrap">
+        <div class="book-cover" style="--book-bg: ${book.bg}; --book-shadow: ${book.shadow};">
+          <div class="cover-head">
+            <span class="cover-subtitle">COPERTĂ SPATE</span>
+          </div>
+          <div class="cover-motif" style="width:46px;height:46px;" aria-hidden="true">${MOTIFS[book.motif]}</div>
+          <span class="cover-year" style="font-size:0.8rem;">${book.year}</span>
         </div>
       </div>`;
     }
@@ -681,34 +735,97 @@
   }
 
   // ======================================================
-  // SPREAD CONTENT BUILDERS (FOR READER & 3D FLIP LEAF)
+  // SPREAD & COVER CONTENT BUILDERS (FRONT TO BACK)
   // ======================================================
+  function renderClosedCover(book, side, animClass = "") {
+    const isBack = side === "back";
+    const customImg = isBack ? book.customBackCover : book.customCover;
+    const hasCustom = Boolean(customImg);
+    const classes = [
+      "closed-cover-book",
+      isBack ? "is-back-cover" : "",
+      hasCustom ? "has-custom" : "",
+      animClass,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const mainHtml = hasCustom
+      ? `
+        <img class="closed-cover-custom-img" src="${customImg}" alt="${isBack ? "Copertă spate" : "Copertă față"} ${escapeHtml(book.title)}" />
+        <span class="closed-cover-spine-shade" aria-hidden="true"></span>
+        <div class="closed-cover-pill">
+          <h3 class="closed-cover-title" style="font-size:1.25rem;">${escapeHtml(book.title)}</h3>
+          <p class="closed-cover-sub">${isBack ? `Copertă spate · ${book.year}` : `${book.year} · ${escapeHtml(book.subtitle)}`}</p>
+        </div>`
+      : isBack
+        ? `
+          <div class="closed-cover-motif" style="width:68px;height:68px;" aria-hidden="true">${MOTIFS[book.motif]}</div>
+          <div class="back-cover-colophon">
+            <span>${escapeHtml(book.title)} · ${book.year}</span>
+            <span>${
+              book.locked
+                ? `Închis la finalul anului (${book.endDate}) 🔒`
+                : "Copertă spate · Caiet în lucru ✨"
+            }</span>
+          </div>
+          <span class="closed-cover-year" style="font-size:0.95rem;">Sky Arcade · ${AUTHOR_NAME}</span>`
+        : `
+          <div>
+            <h3 class="closed-cover-title">${escapeHtml(book.title)}</h3>
+            <p class="closed-cover-sub">${escapeHtml(book.subtitle)}</p>
+          </div>
+          <div class="closed-cover-motif" aria-hidden="true">${MOTIFS[book.motif]}</div>
+          <span class="closed-cover-year">${book.year}</span>`;
+
+    const barHtml = isBack
+      ? `
+        <footer class="cover-bottom-bar">
+          <button class="page-arrow-btn" type="button" data-cover-nav="prev" aria-label="Înapoi la pagini">
+            ←
+          </button>
+          <div class="page-icons-cluster">
+            <span class="page-mini-icon" aria-hidden="true">${book.locked ? "🔒" : "✿"}</span>
+            <span class="page-num-label">Copertă spate</span>
+            ${
+              !book.locked
+                ? `<button class="page-mini-icon" type="button" data-action="open-manager" title="Personalizează coperta spate">＋</button>`
+                : ""
+            }
+          </div>
+          <button class="page-arrow-btn" type="button" disabled aria-label="Sfârșitul caietului">
+            →
+          </button>
+        </footer>`
+      : `
+        <footer class="cover-bottom-bar">
+          <button class="page-arrow-btn" type="button" disabled aria-label="Începutul caietului">
+            ←
+          </button>
+          <div class="page-icons-cluster">
+            <span class="page-mini-icon" aria-hidden="true">✿</span>
+            <span class="page-num-label">Copertă · ${book.year}</span>
+            ${
+              !book.locked
+                ? `<button class="page-mini-icon" type="button" data-action="open-manager" title="Schimbă coperțile sau paginile">＋</button>`
+                : `<span class="page-mini-icon" title="Caiet închis">🔒</span>`
+            }
+          </div>
+          <button class="page-arrow-btn" type="button" data-cover-nav="next" aria-label="Deschide sketchbook-ul">
+            →
+          </button>
+        </footer>`;
+
+    closedCoverStage.innerHTML = `
+      <div class="${classes}" id="active-closed-cover" style="--book-bg: ${book.bg}; --book-shadow: ${book.shadow};">
+        <div class="closed-cover-main">${mainHtml}</div>
+        ${barHtml}
+      </div>`;
+  }
+
   function getSpreadSides(year, spreadIdx) {
     const book = getEffectiveBook(year);
     const pages = getPagesForYear(year);
-
-    if (spreadIdx === 0) {
-      return {
-        leftLabel: "Copertă",
-        rightLabel: "Intro",
-        leftIsFullImage: false,
-        rightIsFullImage: false,
-        leftCaption: "",
-        rightCaption: "",
-        leftHtml: `
-          <p class="spread-kicker">SKETCHBOOK · ${book.year}</p>
-          <div class="spread-emblem">${MOTIFS[book.motif]}</div>
-          <h3 class="spread-book-title">${escapeHtml(book.title)}</h3>
-          <p class="spread-author">${AUTHOR_NAME}</p>`,
-        rightHtml: `
-          <p class="spread-year-big">${book.year}</p>
-          <p class="spread-date-label">PRIMA PAGINĂ</p>
-          <p class="spread-date-val">${book.startDate}</p>
-          <p class="spread-date-label">ULTIMA PAGINĂ</p>
-          <p class="spread-date-val">${book.locked ? book.endDate : "Încă se scrie..."}</p>
-          <div class="spread-emblem" style="width:62px;height:62px;margin-top:14px;">${MOTIFS[book.motif]}</div>`,
-      };
-    }
 
     const leftIdx = (spreadIdx - 1) * 2;
     const rightIdx = leftIdx + 1;
@@ -718,33 +835,38 @@
     return {
       leftLabel: `Pag. ${leftIdx + 1}`,
       rightLabel: `Pag. ${rightIdx + 1}`,
-      leftIsFullImage: Boolean(leftPage),
-      rightIsFullImage: Boolean(rightPage),
-      leftCaption: leftPage?.caption || "",
-      rightCaption: rightPage?.caption || "",
-      leftHtml: buildImagePageHtml(book, leftPage, leftIdx === 0 && pages.length === 0),
-      rightHtml: buildImagePageHtml(book, rightPage, false),
+      leftIsFullImage: Boolean(leftPage && leftPage.src),
+      rightIsFullImage: Boolean(rightPage && rightPage.src),
+      leftCaption: leftPage && leftPage.src ? leftPage.caption || "" : "",
+      rightCaption: rightPage && rightPage.src ? rightPage.caption || "" : "",
+      leftHtml: buildImagePageHtml(book, leftPage, leftIdx),
+      rightHtml: buildImagePageHtml(book, rightPage, rightIdx),
     };
   }
 
-  function buildImagePageHtml(book, pageItem, isFirstEmpty) {
-    if (pageItem) {
+  function buildImagePageHtml(book, pageItem, pageIndex) {
+    if (pageItem && pageItem.src) {
       return `
         <div class="sketch-frame">
-          <img src="${pageItem.src}" alt="${escapeHtml(pageItem.caption || "Pagină de sketchbook")}" />
+          <img src="${pageItem.src}" alt="${escapeHtml(pageItem.caption || `Pagina ${pageIndex + 1}`)}" />
         </div>`;
     }
 
     if (!book.locked) {
+      if (pageItem) {
+        return `
+          <div class="empty-page-cta">
+            <p><strong>${escapeHtml(pageItem.caption || `Pagina ${pageIndex + 1}`)}</strong><br />Alege un desen sau o poză pentru această pagină.</p>
+            <button class="btn-pink" type="button" data-upload-slot="${escapeHtml(pageItem.id)}">
+              🖼️ Pune imagine
+            </button>
+          </div>`;
+      }
       return `
         <div class="empty-page-cta">
-          <p>${
-            isFirstEmpty
-              ? "Acest sketchbook așteaptă primele tale desene și fotografii!"
-              : "Loc liber pentru următoarea ta schiță."
-          }</p>
-          <button class="btn-pink" type="button" data-action="open-manager">
-            + Adaugă imagini
+          <p>Loc liber pentru încă o pagină în caiet.</p>
+          <button class="btn-soft" type="button" data-action="open-manager">
+            + Adaugă pagină
           </button>
         </div>`;
     }
@@ -767,12 +889,35 @@
     }
   }
 
-  function renderSpreadStatic() {
+  function renderSpreadStatic(enterAnim = "") {
     const year = state.activeYear;
     if (!year) return;
     const book = getEffectiveBook(year);
     const total = getTotalSpreads(year);
     state.spreadIndex = Math.max(0, Math.min(state.spreadIndex, total - 1));
+
+    bookShell.classList.remove("anim-spread-enter");
+
+    if (state.spreadIndex === 0) {
+      bookShell.hidden = true;
+      closedCoverStage.hidden = false;
+      renderClosedCover(book, "front", enterAnim);
+      return;
+    }
+
+    if (state.spreadIndex === total - 1) {
+      bookShell.hidden = true;
+      closedCoverStage.hidden = false;
+      renderClosedCover(book, "back", enterAnim);
+      return;
+    }
+
+    closedCoverStage.hidden = true;
+    bookShell.hidden = false;
+    if (enterAnim === "spread-enter") {
+      void bookShell.offsetWidth;
+      bookShell.classList.add("anim-spread-enter");
+    }
 
     bookShell.style.setProperty("--book-bg", book.bg);
     bookShell.style.setProperty("--book-shadow", book.shadow);
@@ -800,7 +945,8 @@
     const total = getTotalSpreads(year);
     if (targetSpread < 0 || targetSpread >= total || targetSpread === state.spreadIndex) return;
 
-    const direction = targetSpread > state.spreadIndex ? "next" : "prev";
+    const current = state.spreadIndex;
+    const direction = targetSpread > current ? "next" : "prev";
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const isMobileStack = window.matchMedia("(max-width: 680px)").matches;
 
@@ -810,15 +956,47 @@
       return;
     }
 
+    // Cover <-> Spread transitions (front cover opening/closing & back cover closing/opening)
+    const fromFrontCover = current === 0 && targetSpread === 1;
+    const toFrontCover = current === 1 && targetSpread === 0;
+    const toBackCover = current === total - 2 && targetSpread === total - 1;
+    const fromBackCover = current === total - 1 && targetSpread === total - 2;
+
+    if (fromFrontCover || fromBackCover) {
+      const coverEl = document.getElementById("active-closed-cover");
+      if (!coverEl) {
+        state.spreadIndex = targetSpread;
+        renderSpreadStatic("spread-enter");
+        return;
+      }
+      state.isFlipping = true;
+      coverEl.classList.add(fromFrontCover ? "anim-cover-flip-out" : "anim-back-flip-out");
+      coverEl.addEventListener(
+        "animationend",
+        () => {
+          state.spreadIndex = targetSpread;
+          state.isFlipping = false;
+          renderSpreadStatic("spread-enter");
+        },
+        { once: true },
+      );
+      return;
+    }
+
+    if (toFrontCover || toBackCover) {
+      state.spreadIndex = targetSpread;
+      renderSpreadStatic("anim-cover-enter");
+      return;
+    }
+
     state.isFlipping = true;
-    const currentSides = getSpreadSides(year, state.spreadIndex);
+    const currentSides = getSpreadSides(year, current);
     const nextSides = getSpreadSides(year, targetSpread);
 
     const leaf = document.createElement("div");
     leaf.className = `flip-leaf dir-${direction}`;
 
     if (direction === "next") {
-      // Underlying right reveals target right immediately; left stays current until flip finishes
       pageRightEl.classList.toggle("is-full-image", nextSides.rightIsFullImage);
       pageRightContent.innerHTML = nextSides.rightHtml;
       rightPageLabel.textContent = nextSides.rightLabel;
@@ -846,7 +1024,6 @@
           </div>
         </div>`;
     } else {
-      // Underlying left reveals target left immediately; right stays current until flip finishes
       pageLeftEl.classList.toggle("is-full-image", nextSides.leftIsFullImage);
       pageLeftContent.innerHTML = nextSides.leftHtml;
       leftPageLabel.textContent = nextSides.leftLabel;
@@ -900,24 +1077,30 @@
     const yearData = getUserYearData(year);
     const pages = yearData.pages || [];
 
-    coverManagerPreview.innerHTML = renderCoverMarkup(book);
+    coverFrontPreview.innerHTML = renderCoverMarkup(book, "front");
+    coverBackPreview.innerHTML = renderCoverMarkup(book, "back");
     coverTitleInput.value = yearData.customTitle || "";
     coverTitleInput.placeholder = state.books[year].title;
-    resetCoverBtn.hidden = !yearData.customCover;
+    resetFrontCoverBtn.hidden = !yearData.customCover;
+    resetBackCoverBtn.hidden = !yearData.customBackCover;
 
-    managerCount.textContent = `${pages.length} ${pages.length === 1 ? "imagine" : "imagini"}`;
-
-    if (pages.length === 0) {
-      managerGrid.innerHTML = "";
-      return;
-    }
+    managerCount.textContent = `${pages.length} ${pages.length === 1 ? "pagină" : "pagini"} (pe lângă coperți)`;
 
     managerGrid.innerHTML = pages
       .map(
         (p, idx) => `
         <article class="manager-card" data-page-id="${escapeHtml(p.id)}">
           <div class="manager-thumb">
-            <img src="${p.src}" alt="${escapeHtml(p.caption || "Pagină")}" />
+            ${
+              p.src
+                ? `<img src="${p.src}" alt="${escapeHtml(p.caption || `Pagina ${idx + 1}`)}" />`
+                : `<div class="manager-thumb-empty">
+                     <span>Pagină liberă</span>
+                     <button class="btn-soft" type="button" data-upload-slot="${escapeHtml(p.id)}">
+                       🖼️ Pune imagine
+                     </button>
+                   </div>`
+            }
             <span class="manager-page-badge">Pag. ${idx + 1}</span>
           </div>
           <div class="manager-card-foot">
@@ -953,6 +1136,19 @@
                 >
                   ›
                 </button>
+                ${
+                  p.src
+                    ? `<button
+                         class="mini-ctrl-btn"
+                         type="button"
+                         data-upload-slot="${escapeHtml(p.id)}"
+                         title="Schimbă imaginea"
+                         aria-label="Schimbă imaginea"
+                       >
+                         🖼️
+                       </button>`
+                    : ""
+                }
               </div>
               <button
                 class="mini-ctrl-btn danger"
@@ -999,7 +1195,7 @@
     toggleModeBtn.hidden = book.locked;
 
     if (state.modalMode === "manager" && !book.locked) {
-      modalKicker.textContent = `${book.year} · COPERTĂ & IMAGINI`;
+      modalKicker.textContent = `${book.year} · COPERȚI & PAGINI`;
       toggleModeBtn.textContent = "📖 Vezi sketchbook-ul";
       readerView.hidden = true;
       managerView.hidden = false;
@@ -1008,7 +1204,7 @@
       modalKicker.textContent = book.locked
         ? `${book.year} · ARHIVĂ SIGILATĂ`
         : `${book.year} · DIN COLECȚIE`;
-      toggleModeBtn.textContent = "✏️ Copertă & imagini";
+      toggleModeBtn.textContent = "✏️ Coperți & pagini";
       managerView.hidden = true;
       readerView.hidden = false;
       renderSpreadStatic();
@@ -1020,6 +1216,7 @@
     document.body.style.overflow = "";
     state.activeYear = null;
     state.isFlipping = false;
+    state.pendingSlotId = null;
     flipLayer.innerHTML = "";
   }
 
@@ -1030,15 +1227,30 @@
 
     const yearData = { ...getUserYearData(CURRENT_YEAR) };
     const existing = [...(yearData.pages || [])];
+    let lastTouchedIdx = existing.length - 1;
+
     for (const file of files) {
       const src = await readImageFile(file);
       const cleanName = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
-      existing.push({
-        id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        caption: cleanName || "Pagină nouă",
-        createdAt: formatDateRo(),
-        src,
-      });
+      const emptyIdx = existing.findIndex((p) => !p.src);
+
+      if (emptyIdx !== -1) {
+        existing[emptyIdx] = {
+          ...existing[emptyIdx],
+          src,
+          caption: cleanName || existing[emptyIdx].caption || `Pagina ${emptyIdx + 1}`,
+          createdAt: formatDateRo(),
+        };
+        lastTouchedIdx = emptyIdx;
+      } else {
+        existing.push({
+          id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          caption: cleanName || `Pagina ${existing.length + 1}`,
+          createdAt: formatDateRo(),
+          src,
+        });
+        lastTouchedIdx = existing.length - 1;
+      }
     }
 
     yearData.pages = existing;
@@ -1050,20 +1262,69 @@
       if (state.modalMode === "manager") {
         renderManager();
       } else {
-        // Jump to the newly added page spread in the reader
-        state.spreadIndex = getTotalSpreads(CURRENT_YEAR) - 1;
+        state.spreadIndex = 1 + Math.floor(Math.max(0, lastTouchedIdx) / 2);
         renderSpreadStatic();
       }
     }
   }
 
-  async function setCustomCoverForCurrentYear(fileList) {
+  async function setImageForSlot(slotId, fileList) {
+    if (isYearLocked(CURRENT_YEAR) || !slotId) return;
+    const file = Array.from(fileList || []).find((f) => f.type.startsWith("image/"));
+    if (!file) return;
+
+    const src = await readImageFile(file);
+    const cleanName = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+    const yearData = { ...getUserYearData(CURRENT_YEAR) };
+    const list = [...(yearData.pages || [])];
+    const idx = list.findIndex((p) => p.id === slotId);
+    if (idx === -1) return;
+
+    list[idx] = {
+      ...list[idx],
+      src,
+      caption: cleanName || list[idx].caption || `Pagina ${idx + 1}`,
+      createdAt: formatDateRo(),
+    };
+    yearData.pages = list;
+    state.userDataByYear[CURRENT_YEAR] = yearData;
+    await saveYearDataToStorage(CURRENT_YEAR, yearData);
+
+    renderCollection();
+    if (state.activeYear === CURRENT_YEAR) {
+      if (state.modalMode === "manager") {
+        renderManager();
+      } else {
+        renderSpreadStatic();
+      }
+    }
+  }
+
+  async function addBlankPageToCurrentYear() {
+    if (isYearLocked(CURRENT_YEAR)) return;
+    const yearData = { ...getUserYearData(CURRENT_YEAR) };
+    const existing = [...(yearData.pages || [])];
+    existing.push({
+      id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      caption: `Pagina ${existing.length + 1}`,
+      createdAt: formatDateRo(),
+      src: null,
+    });
+    yearData.pages = existing;
+    state.userDataByYear[CURRENT_YEAR] = yearData;
+    await saveYearDataToStorage(CURRENT_YEAR, yearData);
+    renderCollection();
+    renderManager();
+  }
+
+  async function setCustomCoverForCurrentYear(side, fileList) {
     if (isYearLocked(CURRENT_YEAR)) return;
     const file = Array.from(fileList || []).find((f) => f.type.startsWith("image/"));
     if (!file) return;
 
     const src = await readImageFile(file);
-    const yearData = { ...getUserYearData(CURRENT_YEAR), customCover: src };
+    const field = side === "back" ? "customBackCover" : "customCover";
+    const yearData = { ...getUserYearData(CURRENT_YEAR), [field]: src };
     state.userDataByYear[CURRENT_YEAR] = yearData;
     await saveYearDataToStorage(CURRENT_YEAR, yearData);
 
@@ -1073,9 +1334,10 @@
     }
   }
 
-  async function resetCustomCoverForCurrentYear() {
+  async function resetCustomCoverForCurrentYear(side) {
     if (isYearLocked(CURRENT_YEAR)) return;
-    const yearData = { ...getUserYearData(CURRENT_YEAR), customCover: null };
+    const field = side === "back" ? "customBackCover" : "customCover";
+    const yearData = { ...getUserYearData(CURRENT_YEAR), [field]: null };
     state.userDataByYear[CURRENT_YEAR] = yearData;
     await saveYearDataToStorage(CURRENT_YEAR, yearData);
 
@@ -1184,6 +1446,20 @@
   });
 
   readerView.addEventListener("click", (e) => {
+    const coverNavBtn = e.target.closest("[data-cover-nav]");
+    if (coverNavBtn) {
+      const dir = coverNavBtn.dataset.coverNav;
+      flipToSpread(dir === "next" ? state.spreadIndex + 1 : state.spreadIndex - 1);
+      return;
+    }
+
+    const slotBtn = e.target.closest("[data-upload-slot]");
+    if (slotBtn && state.activeYear && !isYearLocked(state.activeYear)) {
+      state.pendingSlotId = slotBtn.dataset.uploadSlot;
+      pageSlotFileInput.click();
+      return;
+    }
+
     if (e.target.closest('[data-action="open-manager"]')) {
       if (state.activeYear && !isYearLocked(state.activeYear)) {
         state.modalMode = "manager";
@@ -1192,7 +1468,8 @@
     }
   });
 
-  // File upload triggers (pages & custom cover)
+  // File upload triggers (pages, specific page slot, front & back covers)
+  managerAddBlankBtn.addEventListener("click", addBlankPageToCurrentYear);
   managerAddBtn.addEventListener("click", () => fileInput.click());
   dropzone.addEventListener("click", () => fileInput.click());
   dropzone.addEventListener("keydown", (e) => {
@@ -1218,12 +1495,26 @@
     fileInput.value = "";
   });
 
-  uploadCoverBtn.addEventListener("click", () => coverFileInput.click());
-  coverFileInput.addEventListener("change", () => {
-    setCustomCoverForCurrentYear(coverFileInput.files);
-    coverFileInput.value = "";
+  pageSlotFileInput.addEventListener("change", () => {
+    const slotId = state.pendingSlotId;
+    state.pendingSlotId = null;
+    setImageForSlot(slotId, pageSlotFileInput.files);
+    pageSlotFileInput.value = "";
   });
-  resetCoverBtn.addEventListener("click", resetCustomCoverForCurrentYear);
+
+  uploadFrontCoverBtn.addEventListener("click", () => coverFrontFileInput.click());
+  coverFrontFileInput.addEventListener("change", () => {
+    setCustomCoverForCurrentYear("front", coverFrontFileInput.files);
+    coverFrontFileInput.value = "";
+  });
+  resetFrontCoverBtn.addEventListener("click", () => resetCustomCoverForCurrentYear("front"));
+
+  uploadBackCoverBtn.addEventListener("click", () => coverBackFileInput.click());
+  coverBackFileInput.addEventListener("change", () => {
+    setCustomCoverForCurrentYear("back", coverBackFileInput.files);
+    coverBackFileInput.value = "";
+  });
+  resetBackCoverBtn.addEventListener("click", () => resetCustomCoverForCurrentYear("back"));
 
   coverTitleInput.addEventListener("input", () => {
     if (isYearLocked(CURRENT_YEAR)) return;
@@ -1232,7 +1523,7 @@
     saveYearDataToStorage(CURRENT_YEAR, yearData);
     const effective = getEffectiveBook(CURRENT_YEAR);
     modalTitle.textContent = effective.title;
-    coverManagerPreview.innerHTML = renderCoverMarkup(effective);
+    coverFrontPreview.innerHTML = renderCoverMarkup(effective, "front");
     renderCollection();
   });
 
@@ -1252,6 +1543,13 @@
   });
 
   managerGrid.addEventListener("click", (e) => {
+    const slotBtn = e.target.closest("[data-upload-slot]");
+    if (slotBtn) {
+      state.pendingSlotId = slotBtn.dataset.uploadSlot;
+      pageSlotFileInput.click();
+      return;
+    }
+
     const delBtn = e.target.closest("[data-delete-id]");
     if (delBtn) {
       const id = delBtn.dataset.deleteId;
@@ -1299,6 +1597,15 @@
       state.books[y] = buildBookMeta(y);
     }
     state.userDataByYear = await loadAllDataFromStorage();
+
+    if (!state.userDataByYear[CURRENT_YEAR]) {
+      state.userDataByYear[CURRENT_YEAR] = {
+        pages: createInitialDefaultPages(),
+        customCover: null,
+        customBackCover: null,
+        customTitle: "",
+      };
+    }
 
     renderFilters();
     renderCollection();

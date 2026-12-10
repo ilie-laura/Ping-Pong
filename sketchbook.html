@@ -115,7 +115,7 @@
       </section>
     </main>
 
-    <!-- Hidden file inputs for adding sketchbook pages & custom cover -->
+    <!-- Hidden file inputs for adding sketchbook pages & front/back covers -->
     <input
       id="image-file-input"
       type="file"
@@ -124,7 +124,19 @@
       hidden
     />
     <input
-      id="cover-file-input"
+      id="page-slot-file-input"
+      type="file"
+      accept="image/*"
+      hidden
+    />
+    <input
+      id="cover-front-file-input"
+      type="file"
+      accept="image/*"
+      hidden
+    />
+    <input
+      id="cover-back-file-input"
       type="file"
       accept="image/*"
       hidden
@@ -169,9 +181,10 @@
         </header>
 
         <div class="modal-body">
-          <!-- Mode 1: Two-page Flipbook Reader -->
+          <!-- Mode 1: Front-to-Back Flipbook Reader (Front Cover -> Spreads -> Back Cover) -->
           <div class="book-reader-wrap" id="reader-view">
-            <div class="book-hardcover-shell" id="book-shell">
+            <div class="closed-cover-stage" id="closed-cover-stage" hidden></div>
+            <div class="book-hardcover-shell" id="book-shell" hidden>
               <div class="book-spread" id="book-spread">
                 <!-- Left Page -->
                 <article class="book-page book-page-left" id="page-left">
@@ -238,37 +251,64 @@
 
           <!-- Mode 2: Image Manager (for open current year only) -->
           <div class="manager-view" id="manager-view" hidden>
-            <section class="cover-manager-card" aria-label="Personalizare copertă">
-              <div class="cover-manager-preview" id="cover-manager-preview"></div>
-              <div class="cover-manager-info">
-                <h3>Coperta sketchbook-ului</h3>
-                <p>
-                  Poți pune o imagine aleasă de tine pe copertă sau poți păstra coperta ilustrată
-                  a acestui an.
-                </p>
-                <div class="cover-manager-controls">
-                  <input
-                    class="cover-title-input"
-                    id="cover-title-input"
-                    type="text"
-                    placeholder="Titlul sketchbook-ului..."
-                    aria-label="Titlul sketchbook-ului"
-                  />
-                  <button class="btn-soft" id="upload-cover-btn" type="button">
-                    🖼️ Alege copertă
-                  </button>
-                  <button class="btn-soft" id="reset-cover-btn" type="button" hidden>
-                    ↺ Copertă implicită
-                  </button>
+            <section class="cover-manager-card" aria-label="Personalizare coperți">
+              <div class="cover-manager-head">
+                <div>
+                  <h3>Coperțile sketchbook-ului (față & spate)</h3>
+                  <p>Ai două coperți implicite pe care le poți personaliza cu imagini proprii.</p>
+                </div>
+                <input
+                  class="cover-title-input"
+                  id="cover-title-input"
+                  type="text"
+                  placeholder="Titlul sketchbook-ului..."
+                  aria-label="Titlul sketchbook-ului"
+                />
+              </div>
+
+              <div class="covers-dual-grid">
+                <div class="cover-slot-box">
+                  <div class="cover-slot-preview" id="cover-front-preview"></div>
+                  <div class="cover-slot-meta">
+                    <span class="cover-slot-label">Copertă față</span>
+                    <div class="cover-slot-actions">
+                      <button class="btn-soft" id="upload-front-cover-btn" type="button">
+                        🖼️ Încarcă
+                      </button>
+                      <button class="btn-soft" id="reset-front-cover-btn" type="button" hidden>
+                        ↺ Implicită
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="cover-slot-box">
+                  <div class="cover-slot-preview" id="cover-back-preview"></div>
+                  <div class="cover-slot-meta">
+                    <span class="cover-slot-label">Copertă spate</span>
+                    <div class="cover-slot-actions">
+                      <button class="btn-soft" id="upload-back-cover-btn" type="button">
+                        🖼️ Încarcă
+                      </button>
+                      <button class="btn-soft" id="reset-back-cover-btn" type="button" hidden>
+                        ↺ Implicită
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
 
             <div class="manager-toolbar">
-              <span class="manager-count" id="manager-count">0 imagini</span>
-              <button class="btn-pink" id="manager-add-btn" type="button">
-                + Adaugă imagini
-              </button>
+              <span class="manager-count" id="manager-count">2 pagini</span>
+              <div class="manager-toolbar-actions">
+                <button class="btn-soft" id="manager-add-blank-btn" type="button">
+                  + Adaugă pagină liberă
+                </button>
+                <button class="btn-pink" id="manager-add-btn" type="button">
+                  + Adaugă imagini
+                </button>
+              </div>
             </div>
 
             <div class="dropzone" id="dropzone" tabindex="0" role="button">
